@@ -6,10 +6,20 @@
 
 Maven Wrapper 3.4.0에서 mvnw.cmd를 수정하지 않고 그대로 사용한 프로젝트의 테스트
 
-메인테이너가 내가 수정한대로 적용한 건 아니지만, 메인테이너의 다음 코드가 NULL 참조 예외 없이 그냥 $null을 반환한다면 해결이 맞다.
+나의 수정안이 그대로 반영된 건 아니지만,
+메인테이너의 코드는 `$MAVEN_M2_PATH`가 `systemprofile` 아래에 있어
+`.Target`이 `$null`인 경우에도 null 인덱싱 오류 없이 `$m2LinkTarget`에 `$null`을 할당한다.
+이후 fallback 분기에서 원래 `$MAVEN_M2_PATH`를 사용하므로 문제가 해결된다.
+코드도 나의 수정안보다 간결해서 더 좋다고 생각한다 👍
 
 ```powershell
+# @(...)[0]: Target is $null (not a link, or the system profile under WOW64), a string or an array
 $m2LinkTarget = @((Get-Item -Path $MAVEN_M2_PATH -Force).Target)[0]
+if ($m2LinkTarget) {
+  $MAVEN_WRAPPER_DISTS = "$m2LinkTarget/wrapper/dists"
+} else {
+  $MAVEN_WRAPPER_DISTS = "$MAVEN_M2_PATH/wrapper/dists"
+}
 ```
 
 

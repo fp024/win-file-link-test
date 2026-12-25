@@ -6,10 +6,20 @@
 
 A project to test Maven Wrapper 3.4.0 using the unmodified mvnw.cmd
 
-Although the maintainer didn’t apply my specific changes, the issue is effectively resolved if their subsequent code simply returns `$null` without triggering a null reference exception.
+Although my proposed change was not applied as-is, the maintainer's code assigns
+`$null` to `$m2LinkTarget` without an indexing error when `$MAVEN_M2_PATH` is
+under `systemprofile` and `.Target` is `$null`. The fallback branch then uses
+the original `$MAVEN_M2_PATH`, which resolves the issue. I also think the code
+is better than my proposed change because it is simpler. 👍
 
 ```powershell
+# @(...)[0]: Target is $null (not a link, or the system profile under WOW64), a string or an array
 $m2LinkTarget = @((Get-Item -Path $MAVEN_M2_PATH -Force).Target)[0]
+if ($m2LinkTarget) {
+  $MAVEN_WRAPPER_DISTS = "$m2LinkTarget/wrapper/dists"
+} else {
+  $MAVEN_WRAPPER_DISTS = "$MAVEN_M2_PATH/wrapper/dists"
+}
 ```
 
 
