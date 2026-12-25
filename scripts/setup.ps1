@@ -1,6 +1,9 @@
 # setup.ps1
 . "$PSScriptRoot\Invoke-AsAdmin.ps1"
-Invoke-AsAdmin -ScriptPath $PSCommandPath
+$shouldStop = Invoke-AsAdmin -ScriptPath $PSCommandPath
+if ($shouldStop) {
+    return
+}
 
 # From here, running with administrator privileges
 mkdir C:\Regular_Folder -Force

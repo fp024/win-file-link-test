@@ -1,6 +1,9 @@
 # Elevate to admin because system profile path requires administrator privileges
 . "$PSScriptRoot\Invoke-AsAdmin.ps1"
-Invoke-AsAdmin -ScriptPath $PSCommandPath -UseX86 $true
+$shouldStop = Invoke-AsAdmin -ScriptPath $PSCommandPath -UseX86 $true
+if ($shouldStop) {
+    return
+}
 
 $arch = if ([Environment]::Is64BitProcess) { "x64 (64-bit)" } else { "x86 (32-bit)" }
 Write-Host "== PowerShell process: $arch ==" -ForegroundColor Cyan

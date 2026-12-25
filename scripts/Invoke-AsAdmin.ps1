@@ -1,11 +1,14 @@
 # Checks whether the current process has administrator privileges.
 # If not, re-launches the specified script elevated.
+# Returns $true when the calling script should stop, or $false when it can continue.
 #
 # Usage:
 #   . "$PSScriptRoot\Invoke-AsAdmin.ps1"
-#   Invoke-AsAdmin -ScriptPath $PSCommandPath
+#   $shouldStop = Invoke-AsAdmin -ScriptPath $PSCommandPath
+#   if ($shouldStop) { return }
 
 function Invoke-AsAdmin {
+    [OutputType([bool])]
     param(
         [Parameter(Mandatory)][string]$ScriptPath,
         # Default: $true (32-bit) to reproduce Jenkins x86 environment
@@ -24,8 +27,27 @@ function Invoke-AsAdmin {
         [Security.Principal.WindowsBuiltInRole]::Administrator
     )
 
+    $shouldStop = $false
+
     if (-not $isAdmin) {
-        Start-Process $exe -ArgumentList "-NoExit", "-ExecutionPolicy", "Bypass", "-File", "`"$ScriptPath`"" -Verb RunAs
-        exit
+        $resolvedScriptPath = (Resolve-Path -LiteralPath $ScriptPath -ErrorAction Stop).Path
+        $argumentList = @(
+            "-NoExit"
+            "-ExecutionPolicy"
+            "Bypass"
+            "-File"
+            ('"{0}"' -f $resolvedScriptPath)
+        )
+
+        try {
+            Start-Process -FilePath $exe -ArgumentList $argumentList -Verb RunAs -ErrorAction Stop
+            $shouldStop = $true
+        }
+        catch {
+            Write-Warning "Elevated launch was cancelled or failed. The original script will stop."
+            $shouldStop = $true
+        }
     }
+
+    return $shouldStop
 }
