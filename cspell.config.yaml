@@ -3,6 +3,7 @@ ignorePaths: []
 dictionaryDefinitions: []
 dictionaries: []
 words:
+  - Bitness
   - elif
   - mklink
   - mvcpractice

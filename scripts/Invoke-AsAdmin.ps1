@@ -1,5 +1,5 @@
 # Checks whether the current process has administrator privileges.
-# If not, re-launches the specified script elevated.
+# Re-launches the specified script if it needs elevation or the requested bitness.
 # Returns $true when the calling script should stop, or $false when it can continue.
 #
 # Usage:
@@ -17,19 +17,33 @@ function Invoke-AsAdmin {
     )
 
     if ($UseX86) {
-        # Fixed path for 32-bit PowerShell (Windows Server 2022 / Windows 10 & 11)
-        $exe = "C:\Windows\SysWOW64\WindowsPowerShell\v1.0\powershell.exe"
+        if ([Environment]::Is64BitOperatingSystem) {
+            $exe = Join-Path $env:WINDIR "SysWOW64\WindowsPowerShell\v1.0\powershell.exe"
+        } else {
+            $exe = Join-Path $env:WINDIR "System32\WindowsPowerShell\v1.0\powershell.exe"
+        }
     } else {
-        $exe = if (Get-Command pwsh -ErrorAction SilentlyContinue) { "pwsh" } else { "powershell" }
+        if (-not [Environment]::Is64BitOperatingSystem) {
+            throw "A 64-bit PowerShell process cannot be started on this 32-bit operating system."
+        }
+
+        # Sysnative bypasses WOW64 redirection when launching 64-bit PowerShell from x86.
+        $windowsDirectory = if ([Environment]::Is64BitProcess) { "System32" } else { "Sysnative" }
+        $exe = Join-Path $env:WINDIR "$windowsDirectory\WindowsPowerShell\v1.0\powershell.exe"
     }
 
     $isAdmin = ([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole(
         [Security.Principal.WindowsBuiltInRole]::Administrator
     )
+    $hasTargetBitness = if ($UseX86) {
+        -not [Environment]::Is64BitProcess
+    } else {
+        [Environment]::Is64BitProcess
+    }
 
     $shouldStop = $false
 
-    if (-not $isAdmin) {
+    if (-not $isAdmin -or -not $hasTargetBitness) {
         $resolvedScriptPath = (Resolve-Path -LiteralPath $ScriptPath -ErrorAction Stop).Path
         $argumentList = @(
             "-NoExit"
@@ -44,7 +58,7 @@ function Invoke-AsAdmin {
             $shouldStop = $true
         }
         catch {
-            Write-Warning "Elevated launch was cancelled or failed. The original script will stop."
+            Write-Warning "The target PowerShell launch was cancelled or failed. The original script will stop."
             $shouldStop = $true
         }
     }
